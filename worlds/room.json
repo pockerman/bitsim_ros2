@@ -1,0 +1,92 @@
+{
+  "description": "A room 6 m by 4 m with two boxes in it, for the sonars to hear. The robot starts in the middle, facing along x",
+  "floor": {
+    "friction": 0.8
+  },
+  "boxes": [
+    {
+      "name": "north wall",
+      "size": [
+        6.2,
+        0.1,
+        0.4
+      ],
+      "position": [
+        0.0,
+        2.05,
+        0.2
+      ]
+    },
+    {
+      "name": "south wall",
+      "size": [
+        6.2,
+        0.1,
+        0.4
+      ],
+      "position": [
+        0.0,
+        -2.05,
+        0.2
+      ]
+    },
+    {
+      "name": "east wall",
+      "size": [
+        0.1,
+        4.0,
+        0.4
+      ],
+      "position": [
+        3.05,
+        0.0,
+        0.2
+      ]
+    },
+    {
+      "name": "west wall",
+      "size": [
+        0.1,
+        4.0,
+        0.4
+      ],
+      "position": [
+        -3.05,
+        0.0,
+        0.2
+      ]
+    },
+    {
+      "name": "crate",
+      "size": [
+        0.5,
+        0.5,
+        0.4
+      ],
+      "position": [
+        1.5,
+        0.6,
+        0.2
+      ]
+    },
+    {
+      "name": "pillar",
+      "size": [
+        0.3,
+        0.3,
+        0.6
+      ],
+      "position": [
+        -1.2,
+        -0.9,
+        0.3
+      ],
+      "yaw": 30.0
+    }
+  ],
+  "start": {
+    "x": 0.0,
+    "y": 0.0,
+    "yaw": 0.0
+  }
+}
