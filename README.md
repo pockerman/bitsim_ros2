@@ -7,6 +7,8 @@ robot in any other ROS simulator, without any C++ of their own.
 
 bitsim itself never depends on ROS; this package depends on bitsim with `find_package(bitsim)`.
 
+The guide on bitsim's documentation site: [ROS 2](https://pockerman.github.io/bitsim_bitrl_docs/bitsim_ros2_guide.html).
+
 ## How it works
 
 The bridge, `bitsim_ros2::DiffDriveBridge`, is a robot application of bitsim's runtime
@@ -44,7 +46,7 @@ centre of the axle on the ground (REP 105).
 
 ## Build
 
-You need ROS 2 (Jazzy, or Iron) and bitsim 5.6 or later built with Chrono and OpenCV and installed,
+You need ROS 2 (Jazzy) and bitsim 5.6 or later built with Chrono and OpenCV and installed,
 for example to `~/bitsim-install`:
 
 ```
