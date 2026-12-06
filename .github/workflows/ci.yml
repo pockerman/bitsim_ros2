@@ -135,4 +135,5 @@ jobs:
           path: |
             *.log
             log/
+            ~/.ros/log/
           if-no-files-found: ignore

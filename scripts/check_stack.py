@@ -16,7 +16,8 @@ import time
 import rclpy
 from geometry_msgs.msg import PoseStamped, Twist
 from nav_msgs.msg import OccupancyGrid, Odometry
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from sensor_msgs.msg import LaserScan
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 
 
 def wait_for(node, predicate, timeout, what, progress=None):
@@ -71,6 +72,25 @@ def check_slam(min_occupied=200, timeout=90.0, turn_rate=0.5):
     qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                      reliability=ReliabilityPolicy.RELIABLE)
     node.create_subscription(OccupancyGrid, "map", maps.append, qos)
+    # what went wrong, if the map has too few walls: whether the robot turned, how many scans
+    # came, and how many of their beams were finite
+    turned = {"yaw": None, "total": 0.0}
+    scans = {"n": 0, "finite": 0, "beams": 0}
+
+    def on_truth(m):
+        q = m.pose.pose.orientation
+        yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+        if turned["yaw"] is not None:
+            turned["total"] += abs(math.remainder(yaw - turned["yaw"], 2 * math.pi))
+        turned["yaw"] = yaw
+
+    def on_scan(m):
+        scans["n"] += 1
+        scans["beams"] += len(m.ranges)
+        scans["finite"] += sum(1 for r in m.ranges if math.isfinite(r))
+
+    node.create_subscription(Odometry, "ground_truth/odom", on_truth, 10)
+    node.create_subscription(LaserScan, "lidar", on_scan, qos_profile_sensor_data)
     cmd_vel = node.create_publisher(Twist, "cmd_vel", 10)
     turn = Twist()
     turn.angular.z = turn_rate
@@ -85,7 +105,9 @@ def check_slam(min_occupied=200, timeout=90.0, turn_rate=0.5):
     try:
         wait_for(node, walls_mapped, timeout, f"map with {min_occupied} occupied cells",
                  lambda: f"{len(maps)} maps received, the last with "
-                         f"{occupied(maps[-1]) if maps else 0} occupied cells")
+                         f"{occupied(maps[-1]) if maps else 0} occupied cells; the robot turned "
+                         f"{math.degrees(turned['total']):.0f} deg; {scans['n']} scans, "
+                         f"{scans['finite']} of their {scans['beams']} beams finite")
     finally:
         cmd_vel.publish(Twist())
     m = maps[-1]
