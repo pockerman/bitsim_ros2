@@ -109,6 +109,7 @@ jobs:
           timeout 150 python3 src/bitsim_ros2/scripts/check_stack.py slam || status=$?
           kill -TERM -- "-$launch_pid" 2>/dev/null || true
           timeout 30 tail --pid="$launch_pid" -f /dev/null || kill -KILL -- "-$launch_pid" 2>/dev/null || true
+          cp -r ~/.ros/log ros_log 2>/dev/null || true
           [ "$status" -eq 0 ] || { tail -n 80 slam.log; exit "$status"; }
 
       - name: Nav2 reaches a goal on the room's map
@@ -125,6 +126,7 @@ jobs:
           timeout 300 python3 src/bitsim_ros2/scripts/check_stack.py navigation || status=$?
           kill -TERM -- "-$launch_pid" 2>/dev/null || true
           timeout 30 tail --pid="$launch_pid" -f /dev/null || kill -KILL -- "-$launch_pid" 2>/dev/null || true
+          cp -r ~/.ros/log ros_log 2>/dev/null || true
           [ "$status" -eq 0 ] || { tail -n 120 navigation.log; exit "$status"; }
 
       - name: Upload the logs
@@ -134,6 +136,7 @@ jobs:
           name: logs
           path: |
             *.log
+            *.pgm
             log/
-            ~/.ros/log/
+            ros_log/
           if-no-files-found: ignore

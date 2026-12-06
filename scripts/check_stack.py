@@ -102,12 +102,28 @@ def check_slam(min_occupied=200, timeout=90.0, turn_rate=0.5):
     def walls_mapped():
         return bool(maps) and occupied(maps[-1]) >= min_occupied
 
+    def save_last_map(path="slam_map.pgm"):
+        # the last map as an image, to see what went wrong: white free, black occupied, grey unknown
+        if not maps:
+            return
+        m = maps[-1]
+        w, h = m.info.width, m.info.height
+        shade = {-1: 205}
+        rows = [bytes(shade.get(c, 255 - int(2.55 * c)) for c in m.data[r * w:(r + 1) * w])
+                for r in reversed(range(h))]
+        with open(path, "wb") as f:
+            f.write(f"P5\n{w} {h}\n255\n".encode() + b"".join(rows))
+        print(f"saved the last map to {path}")
+
     try:
         wait_for(node, walls_mapped, timeout, f"map with {min_occupied} occupied cells",
                  lambda: f"{len(maps)} maps received, the last with "
                          f"{occupied(maps[-1]) if maps else 0} occupied cells; the robot turned "
                          f"{math.degrees(turned['total']):.0f} deg; {scans['n']} scans, "
                          f"{scans['finite']} of their {scans['beams']} beams finite")
+    except SystemExit:
+        save_last_map()
+        raise
     finally:
         cmd_vel.publish(Twist())
     m = maps[-1]
