@@ -2,10 +2,12 @@
 
 #include "bitsim/sensors/downward_camera.h"
 #include "bitsim/sensors/imu_sensor.h"
+#include "bitsim/sensors/lidar_sensor.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
 
 #include <sensor_msgs/msg/image.hpp>
 #include <sensor_msgs/msg/imu.hpp>
+#include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/range.hpp>
 #include <std_msgs/msg/float32_multi_array.hpp>
 
@@ -89,6 +91,11 @@ void DiffDriveBridge::setup(bitsim::runtime::DiffDriveIO &io)
             sensor_pubs_[sensor->sensor_name()] =
                 node_->create_publisher<sensor_msgs::msg::Imu>(topic, qos);
         }
+        else if (std::dynamic_pointer_cast<bitsim::sensors::LidarSensor>(sensor))
+        {
+            sensor_pubs_[sensor->sensor_name()] =
+                node_->create_publisher<sensor_msgs::msg::LaserScan>(topic, qos);
+        }
         else if (std::dynamic_pointer_cast<bitsim::sensors::DownwardCamera>(sensor))
         {
             sensor_pubs_[sensor->sensor_name()] =
@@ -141,6 +148,17 @@ void DiffDriveBridge::publish_sensor_(const bitsim::sensors::SensorBase &sensor,
     {
         std::static_pointer_cast<rclcpp::Publisher<sensor_msgs::msg::Imu>>(pub->second)
             ->publish(to_imu(stamp, info, imu->angular_velocity(), imu->acceleration()));
+    }
+    else if (const auto *lidar = dynamic_cast<const bitsim::sensors::LidarSensor *>(&sensor))
+    {
+        // bitsim measures the beams from the chassis' x axis; the scan's frame is the lidar's,
+        // which the static transform turns by the lidar's yaw
+        const auto &backend = *lidar->lidar_backend();
+        const real_t rate = lidar->update_rate();
+        std::static_pointer_cast<rclcpp::Publisher<sensor_msgs::msg::LaserScan>>(pub->second)
+            ->publish(to_laser_scan(stamp, info, lidar->last_read_values(),
+                                    backend.angle_min() - backend.yaw(), backend.angle_increment(),
+                                    rate > 0.0 ? 1.0 / rate : 0.0));
     }
     else if (const auto *camera = dynamic_cast<const bitsim::sensors::DownwardCamera *>(&sensor))
     {

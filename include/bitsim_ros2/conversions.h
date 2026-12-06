@@ -14,6 +14,7 @@
 #include <nav_msgs/msg/odometry.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <sensor_msgs/msg/imu.hpp>
+#include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/range.hpp>
 #include <std_msgs/msg/float32_multi_array.hpp>
 
@@ -56,7 +57,7 @@ struct SensorInfo
     // Where it is on the robot, relative to base_link [m], and which way it faces [rad]
     std::array<real_t, 3> position{0.0, 0.0, 0.0};
     real_t yaw{0.0};
-    // Range sensors
+    // Range sensors and lidars
     real_t min_range{0.0};
     real_t max_range{0.0};
     real_t field_of_view{0.0}; // [rad]
@@ -102,6 +103,21 @@ geometry_msgs::msg::TransformStamped to_transform(const builtin_interfaces::msg:
 ///
 sensor_msgs::msg::Range to_range(const builtin_interfaces::msg::Time &stamp,
                                  const SensorInfo &sensor, real_t distance);
+
+///
+/// @brief A laser scan from the ranges of a lidar, as bitsim reads them (REP 117): a range of
+/// max_range or more, where bitsim's beam struck nothing, is +inf; a range of 0 or below
+/// min_range, where it had no valid return, is NaN
+///
+/// @param angle_min The angle of the first beam in the sensor's frame, counterclockwise from its
+/// x axis [rad]
+/// @param angle_increment The angle between two beams [rad]
+/// @param scan_time The time between two scans [s]; 0 if unknown
+///
+sensor_msgs::msg::LaserScan to_laser_scan(const builtin_interfaces::msg::Time &stamp,
+                                          const SensorInfo &sensor,
+                                          const std::vector<real_t> &ranges, real_t angle_min,
+                                          real_t angle_increment, real_t scan_time);
 
 ///
 /// @brief An IMU message, with no orientation: bitsim's IMU measures rates and accelerations

@@ -42,6 +42,61 @@ TEST(TestConversions, SnakeCase)
     EXPECT_EQ(bitsim_ros2::to_snake_case("left-wheel camera"), "left_wheel_camera");
 }
 
+TEST(TestConversions, SensorInfoOfTheLidarRobot)
+{
+    std::ifstream file(std::string(BITSIM_ROS2_SOURCE_DIR) +
+                       "/robots/bitsim_diff_drive_robot_lidar.json");
+    ASSERT_TRUE(file.good());
+    const auto sensors = bitsim_ros2::read_sensor_info(nlohmann::json::parse(file));
+
+    // 0.1 m ahead of the centre of the chassis and 0.12 m above it; the axle is 0.1 m behind
+    // the centre, which is 0.16 m up
+    const auto &lidar = sensors.at("Lidar");
+    EXPECT_EQ(lidar.type, "lidar");
+    EXPECT_EQ(lidar.topic, "lidar");
+    EXPECT_EQ(lidar.frame_id, "lidar_link");
+    EXPECT_NEAR(lidar.position[0], 0.2, 1e-12);
+    EXPECT_NEAR(lidar.position[1], 0.0, 1e-12);
+    EXPECT_NEAR(lidar.position[2], 0.28, 1e-12);
+    EXPECT_NEAR(lidar.yaw, 0.0, 1e-12);
+    EXPECT_NEAR(lidar.min_range, 0.15, 1e-12);
+    EXPECT_NEAR(lidar.max_range, 12.0, 1e-12);
+    EXPECT_NEAR(lidar.field_of_view, 2.0 * PI, 1e-12);
+}
+
+TEST(TestConversions, LaserScan)
+{
+    SensorInfo info;
+    info.frame_id = "lidar_link";
+    info.min_range = 0.15;
+    info.max_range = 12.0;
+
+    // bitsim's readings: a hit, nothing struck (max_range), no valid return (0), a hit
+    const auto scan = bitsim_ros2::to_laser_scan(bitsim_ros2::to_time(1.5), info,
+                                                 {1.25, 12.0, 0.0, 2.5}, -PI, PI / 2.0, 0.1);
+    EXPECT_EQ(scan.header.frame_id, "lidar_link");
+    EXPECT_EQ(scan.header.stamp.sec, 1);
+    EXPECT_FLOAT_EQ(scan.angle_min, static_cast<float>(-PI));
+    EXPECT_FLOAT_EQ(scan.angle_increment, static_cast<float>(PI / 2.0));
+    EXPECT_FLOAT_EQ(scan.angle_max, static_cast<float>(PI / 2.0));
+    EXPECT_FLOAT_EQ(scan.scan_time, 0.1f);
+    EXPECT_FLOAT_EQ(scan.time_increment, 0.0f);
+    EXPECT_FLOAT_EQ(scan.range_min, 0.15f);
+    EXPECT_FLOAT_EQ(scan.range_max, 12.0f);
+    ASSERT_EQ(scan.ranges.size(), 4u);
+    EXPECT_FLOAT_EQ(scan.ranges[0], 1.25f);
+    EXPECT_TRUE(std::isinf(scan.ranges[1]) && scan.ranges[1] > 0.0f);
+    EXPECT_TRUE(std::isnan(scan.ranges[2]));
+    EXPECT_FLOAT_EQ(scan.ranges[3], 2.5f);
+    EXPECT_TRUE(scan.intensities.empty());
+
+    // A reading below min_range is no valid return either
+    const auto close =
+        bitsim_ros2::to_laser_scan(bitsim_ros2::to_time(0.0), info, {0.1}, 0.0, 0.0, 0.0);
+    EXPECT_TRUE(std::isnan(close.ranges.at(0)));
+    EXPECT_FLOAT_EQ(close.angle_max, 0.0f);
+}
+
 TEST(TestConversions, SensorInfoOfTheBitsimRobot)
 {
     std::ifstream file(bitsim::consts::ROBOTS_DIR + "/bitsim_diff_drive_robot.json");

@@ -19,8 +19,9 @@ find_package(rosgraph_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_msgs REQUIRED)
 
-# bitsim with its runtime module (5.6 and later); the simulator needs it built with Chrono
-find_package(bitsim REQUIRED)
+# bitsim with its runtime module and the lidar (5.7 and later); the simulator needs it built with
+# Chrono
+find_package(bitsim 5.7 REQUIRED)
 if(NOT bitsim_WITH_CHRONO OR NOT bitsim_WITH_OPENCV)
   message(FATAL_ERROR "bitsim_ros2 needs bitsim built with ENABLE_CHRONO=ON and ENABLE_OPENCV=ON")
 endif()
@@ -50,7 +51,7 @@ install(TARGETS ${PROJECT_NAME} EXPORT export_${PROJECT_NAME}
   RUNTIME DESTINATION bin)
 install(TARGETS bitsim_diff_drive_sim DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
-install(DIRECTORY launch worlds rviz config DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch worlds robots rviz config maps DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
