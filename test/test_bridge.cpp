@@ -2,6 +2,8 @@
 
 #include "bitsim/runtime/clock.h"
 #include "bitsim/runtime/runner.h"
+#include "bitsim/sensors/backends/lidar_backend_base.h"
+#include "bitsim/sensors/lidar_sensor.h"
 #include "bitsim/sensors/sensor_base.h"
 #include "bitsim/sensors/sensor_manager.h"
 
@@ -9,14 +11,18 @@
 #include <nav_msgs/msg/odometry.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rosgraph_msgs/msg/clock.hpp>
+#include <sensor_msgs/msg/laser_scan.hpp>
 #include <std_msgs/msg/float32_multi_array.hpp>
 #include <tf2_msgs/msg/tf_message.hpp>
 
 #include <gtest/gtest.h>
 
+#include <any>
+#include <cmath>
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace
@@ -37,6 +43,24 @@ class Thermometer : public bitsim::sensors::SensorBase
     const std::vector<real_t> &read_values() override { return values_; }
     std::string backend_type_str() const override { return "TEST"; }
     std::string sensor_units() const override { return "C"; }
+};
+
+// A lidar of 4 beams round a full circle, turned to face left, that always reads a hit, nothing
+// (max_range), no valid return (0) and a hit
+class FakeLidarBackend : public bitsim::sensors::backends::LidarBackendBase
+{
+  public:
+    FakeLidarBackend() : LidarBackendBase("TEST")
+    {
+        set_scan(4, 2.0 * 3.14159265358979323846);
+        set_yaw(0.5 * 3.14159265358979323846);
+        set_range_limits(0.15, 12.0);
+    }
+    std::vector<real_t> read_values() override { return {1.25, 12.0, 0.0, 2.5}; }
+    void load_from_json(const std::string &) override {}
+#ifdef BITSIM_CHRONO
+    void add_visual_shape(const std::unordered_map<std::string, std::any> &) override {}
+#endif
 };
 
 // A robot that moves along x at the commanded speed
@@ -182,6 +206,79 @@ TEST_F(TestBridge, CommandsTheRobotAndPublishesItsState)
     EXPECT_FLOAT_EQ(temperatures.back().data.at(0), 21.5f);
     // 10 Hz for 2.5 s: at most 26 readings
     EXPECT_LE(temperatures.size(), 26u);
+}
+
+TEST_F(TestBridge, PublishesALidarAsALaserScan)
+{
+    const double pi = 3.14159265358979323846;
+    FakeRobot robot;
+    auto lidar = std::make_shared<bitsim::sensors::LidarSensor>(
+        std::make_shared<FakeLidarBackend>(), "Lidar");
+    lidar->set_update_rate(10.0);
+    lidar->init();
+    robot.sensors_.add(lidar);
+
+    bitsim_ros2::SensorInfo info;
+    info.type = "lidar";
+    info.topic = "lidar";
+    info.frame_id = "lidar_link";
+    info.position = {0.2, 0.0, 0.235};
+    info.yaw = 0.5 * pi;
+    info.min_range = 0.15;
+    info.max_range = 12.0;
+
+    auto bridge_node = std::make_shared<rclcpp::Node>("bitsim_lidar_bridge_under_test");
+    bitsim_ros2::DiffDriveBridge bridge(bridge_node, {{"Lidar", info}});
+
+    auto test_node = std::make_shared<rclcpp::Node>("bitsim_lidar_bridge_tester");
+    std::vector<sensor_msgs::msg::LaserScan> scans;
+    double static_yaw = 0.0;
+    auto scan_sub = test_node->create_subscription<sensor_msgs::msg::LaserScan>(
+        "lidar", rclcpp::SensorDataQoS(),
+        [&](sensor_msgs::msg::LaserScan::ConstSharedPtr m) { scans.push_back(*m); });
+    auto static_tf_sub = test_node->create_subscription<tf2_msgs::msg::TFMessage>(
+        "/tf_static", rclcpp::QoS(10).transient_local(),
+        [&](tf2_msgs::msg::TFMessage::ConstSharedPtr m)
+        {
+            for (const auto &t : m->transforms)
+            {
+                if (t.child_frame_id == "lidar_link")
+                {
+                    static_yaw = 2.0 * std::atan2(t.transform.rotation.z, t.transform.rotation.w);
+                }
+            }
+        });
+
+    bitsim::runtime::SimulationClock clock(
+        0.01, [](real_t) {}, 1.0);
+    bitsim::runtime::DiffDriveRunner runner(clock, robot);
+    runner.add_observer(bridge.observer());
+    runner.add_observer(
+        [&](real_t, bitsim::runtime::DiffDriveIO &)
+        {
+            rclcpp::spin_some(test_node);
+            return true;
+        });
+    bitsim::runtime::DiffDriveRunner::Options options;
+    options.duration = 1.5;
+    runner.run(bridge, options);
+
+    ASSERT_FALSE(scans.empty());
+    const auto &scan = scans.back();
+    EXPECT_EQ(scan.header.frame_id, "lidar_link");
+    // The beams start half a circle before the lidar's yaw, in bitsim's chassis frame; in the
+    // lidar's own frame, which the static transform turns by the yaw, they start at -pi
+    EXPECT_NEAR(scan.angle_min, -pi, 1e-6);
+    EXPECT_NEAR(scan.angle_increment, 0.5 * pi, 1e-6);
+    EXPECT_NEAR(static_yaw, 0.5 * pi, 1e-9);
+    EXPECT_NEAR(scan.scan_time, 0.1, 1e-6);
+    ASSERT_EQ(scan.ranges.size(), 4u);
+    EXPECT_FLOAT_EQ(scan.ranges[0], 1.25f);
+    EXPECT_TRUE(std::isinf(scan.ranges[1]));
+    EXPECT_TRUE(std::isnan(scan.ranges[2]));
+    EXPECT_FLOAT_EQ(scan.ranges[3], 2.5f);
+    // 10 Hz for 1.5 s: at most 16 scans
+    EXPECT_LE(scans.size(), 16u);
 }
 
 } // namespace

@@ -25,7 +25,7 @@ def generate_launch_description():
         DeclareLaunchArgument("world", default_value="room.json",
                               description="a world file of the package's worlds directory"),
         DeclareLaunchArgument("robot_file", default_value="",
-                              description="a bitsim robot file; empty for bitsim's own robot"),
+                              description="a bitsim robot file; empty for the package's lidar robot"),
         DeclareLaunchArgument("rviz", default_value="true"),
         Node(
             package="bitsim_ros2",

@@ -1,10 +1,11 @@
 // bitsim as a ROS 2 simulator: a differential drive robot of bitsim in a world of boxes, simulated
 // with Chrono, connected to ROS 2 by a DiffDriveBridge. It takes velocity commands on cmd_vel and
-// publishes odom, TF, its sensors and /clock, so that teleop, rviz and navigation stacks drive it
-// like a robot in any other ROS simulator.
+// publishes odom, TF, its sensors (the lidar as a LaserScan) and /clock, so that teleop, rviz and
+// navigation stacks drive it like a robot in any other ROS simulator.
 //
 // Parameters:
-//   robot_file         the robot; empty, the default, for bitsim's bitsim_diff_drive_robot.json
+//   robot_file         the robot; empty, the default, for robots/bitsim_diff_drive_robot_lidar.json
+//                      of this package: bitsim's robot with a 2D lidar, mounted higher
 //   world_file         the world, default worlds/room.json of this package
 //   real_time_factor   1 for real time, 2 for twice as fast, 0 for as fast as possible
 //   step_size          Chrono's step [s]
@@ -50,7 +51,7 @@ int run(const rclcpp::Node::SharedPtr &node)
     auto robot_file = node->declare_parameter<std::string>("robot_file", "");
     if (robot_file.empty())
     {
-        robot_file = bitsim::consts::ROBOTS_DIR + "/bitsim_diff_drive_robot.json";
+        robot_file = share + "/robots/bitsim_diff_drive_robot_lidar.json";
     }
     const auto world_file =
         node->declare_parameter<std::string>("world_file", share + "/worlds/room.json");

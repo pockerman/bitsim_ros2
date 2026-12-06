@@ -1,0 +1,233 @@
+{
+    "name": "Odysseus with a lidar",
+    "robot-data": {
+        "max_speed": 5.0,
+        "wheel_radius": 0.1,
+        "wheel_width": 0.05,
+        "axle_length": 0.4,
+        "density": 200.0,
+        "caster_wheel_radius": 0.05
+    },
+    "material": {
+        "friction": 0.8,
+        "restitution": 0.1
+    },
+    "chassis": {
+        "description": "chassis_i describes the length of the chassis in the x, y, z axis, pos_i the center of mass of the chassis",
+        "chassis_x": 0.5,
+        "chassis_y": 0.3,
+        "chassis_z": 0.1,
+        "pos_x": 0.0,
+        "pos_y": 0.0,
+        "pos_z": 0.0
+    },
+    "left-wheel": {
+        "pos_x": -0.1,
+        "pos_y": 0.2,
+        "pos_z": 0.1
+    },
+    "right-wheel": {
+        "pos_x": -0.1,
+        "pos_y": -0.2,
+        "pos_z": 0.1
+    },
+    "caster-wheel": {
+        "pos_x": 0.2,
+        "pos_y": 0.0,
+        "pos_z": 0.05
+    },
+    "motors": {
+        "description": "The two wheel motors, both alike. The SIMULATION backend models a DC gear motor with an encoder and its speed controller. For real motors on a board, create MQTT motors and attach them with set_motor()",
+        "backend": "SIMULATION",
+        "parameters": {
+            "resistance": 7.0,
+            "inductance": 0.002,
+            "emf_constant": 0.0127,
+            "rotor_inertia": 1e-06,
+            "friction": 1e-06,
+            "gear_ratio": 30.0,
+            "supply_voltage": 12.0,
+            "speed_kp": 0.03,
+            "speed_ki": 0.1,
+            "speed_filter": 0.02,
+            "control_period": 0.01,
+            "encoder_counts": 660
+        }
+    },
+    "sensors": {
+        "description": "The sensors of the robot. Leave the sensors attribute empty if no sensors. Or set all flags enble to false. Each entry has a type, which says how to build it (ultrasonic-range, infrared-array, imu, lidar, downward-camera, or one registered with RobotSensorManager::register_type), and an update_rate in Hz, how often the robot's sensor manager reads it",
+        "sensors": {
+            "front-sonar": {
+                "description": "An ultrasonic range sensor on the front of the chassis that looks ahead, like an HC-SR04: it measures from min_distance to max_distance, in metres, and hears echoes from a cone beam_angle degrees wide, simulated with n_rays rays. frame_pos is where it sits relative to the centre of the chassis. The backend is SIMULATION, or MQTT for a real sensor, with broker and topic",
+                "idx": 0,
+                "enable": true,
+                "dimensions": [
+                    0.04,
+                    0.04,
+                    0.04
+                ],
+                "update_rate": 20.0,
+                "max_distance": 4.0,
+                "min_distance": 0.02,
+                "beam_angle": 15.0,
+                "n_rays": 5,
+                "backend": "SIMULATION",
+                "type": "ultrasonic-range",
+                "name": "FrontSonar",
+                "color": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "frame_pos": [
+                    0.27,
+                    0.0,
+                    0.05
+                ]
+            },
+            "line-sensor": {
+                "description": "Infrared reflectance elements under the front of the chassis that look at the floor, like TCRT5000 modules. Each reads the reflectance under it, from 0 for black to 1 for white; below threshold it is over a dark line. elements are their positions relative to the centre of the chassis, left to right. The backend is SIMULATION, or MQTT for real elements, with broker and topic",
+                "idx": 3,
+                "enable": true,
+                "type": "infrared-array",
+                "name": "LineSensor",
+                "backend": "SIMULATION",
+                "elements": [
+                    [
+                        0.24,
+                        0.04,
+                        -0.06
+                    ],
+                    [
+                        0.24,
+                        0.0,
+                        -0.06
+                    ],
+                    [
+                        0.24,
+                        -0.04,
+                        -0.06
+                    ]
+                ],
+                "threshold": 0.5,
+                "update_rate": 100.0,
+                "dimensions": [
+                    0.02,
+                    0.02,
+                    0.01
+                ],
+                "color": [
+                    0.1,
+                    0.1,
+                    0.1
+                ]
+            },
+            "imu": {
+                "description": "An accelerometer and a gyroscope on top of the chassis, like an MPU-6050, with its axes along the chassis. It reads the specific force in m/s^2 and the angular velocity in rad/s. The SIMULATION backend adds the gyro_bias, in rad/s, and normal noise of standard deviation gyro_noise and accel_noise to every reading. The backend is SIMULATION, or MQTT for a real IMU, with broker and topic",
+                "idx": 4,
+                "enable": true,
+                "type": "imu",
+                "name": "IMU",
+                "backend": "SIMULATION",
+                "frame_pos": [
+                    0.0,
+                    0.0,
+                    0.055
+                ],
+                "update_rate": 100.0,
+                "gyro_bias": [
+                    0.001,
+                    -0.002,
+                    0.003
+                ],
+                "gyro_noise": 0.002,
+                "accel_noise": 0.04,
+                "seed": 42,
+                "dimensions": [
+                    0.04,
+                    0.03,
+                    0.01
+                ],
+                "color": [
+                    0.1,
+                    0.4,
+                    0.9
+                ]
+            },
+            "rear-sonar": {
+                "description": "An ultrasonic range sensor like the front-sonar, on the back of the chassis, looking behind: yaw is where it points about the chassis' vertical axis, in degrees from straight ahead",
+                "idx": 1,
+                "enable": true,
+                "dimensions": [
+                    0.04,
+                    0.04,
+                    0.04
+                ],
+                "update_rate": 20.0,
+                "max_distance": 4.0,
+                "min_distance": 0.02,
+                "beam_angle": 15.0,
+                "n_rays": 5,
+                "yaw": 180.0,
+                "backend": "SIMULATION",
+                "type": "ultrasonic-range",
+                "name": "RearSonar",
+                "color": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "frame_pos": [
+                    -0.27,
+                    0.0,
+                    0.05
+                ]
+            },
+            "lidar": {
+                "description": "A 2D spinning lidar on top of the chassis, like an RPLidar A1 or C1: n_beams ranges per scan, spread evenly over field_of_view degrees about yaw (0 ahead), from min_range to max_range metres, update_rate scans per second. A beam that strikes nothing reads max_range, one with no valid return (closer than min_range, or lost) reads 0. The SIMULATION backend adds normal noise of standard deviation range_noise, in metres, and loses a fraction dropout of the returns. frame_pos is where it sits relative to the centre of the chassis: above the wheels, which would otherwise block its rays. dimensions are the diameter and height of the puck drawn for it. Here it sits 0.12 m above the centre of the chassis, 0.28 m above the ground, higher than in bitsim's bitsim_diff_drive_robot_lidar.json: there, at 0.235 m, the beams behind the robot graze the collision spheres of its own wheels, which Chrono enlarges by a collision envelope, and read about 0.3 m.",
+                "idx": 5,
+                "enable": true,
+                "type": "lidar",
+                "name": "Lidar",
+                "backend": "SIMULATION",
+                "frame_pos": [
+                    0.1,
+                    0.0,
+                    0.12
+                ],
+                "n_beams": 360,
+                "field_of_view": 360.0,
+                "yaw": 0.0,
+                "min_range": 0.15,
+                "max_range": 12.0,
+                "update_rate": 10.0,
+                "range_noise": 0.01,
+                "dropout": 0.0,
+                "seed": 7,
+                "dimensions": [
+                    0.07,
+                    0.07,
+                    0.04
+                ],
+                "color": [
+                    0.15,
+                    0.15,
+                    0.15
+                ]
+            },
+            "front-camera": {
+                "description": "A camera that looks straight down at the floor ahead. offset is how far ahead of the axle centre the middle of its view is, view_length and view_width the size of the floor it sees along and across the robot, all in metres. image_width and image_height are the size of its image in pixels, update_rate the images per second",
+                "idx": 2,
+                "enable": true,
+                "type": "downward-camera",
+                "name": "FrontCamera",
+                "offset": 0.35,
+                "view_length": 0.3,
+                "view_width": 0.4,
+                "image_width": 160,
+                "image_height": 120,
+                "update_rate": 20.0
+            }
+        }
+    }
+}

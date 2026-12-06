@@ -66,9 +66,9 @@ struct BridgeConfig
 ///   odom -> base_link;
 /// - whenever the runner reads a sensor it publishes it on the sensor's topic, at the sensor's own
 ///   rate: a sensor_msgs/Range for an ultrasonic-range, a sensor_msgs/Imu for an imu, a
-///   sensor_msgs/Image on <name>/image_raw for a downward-camera, and a std_msgs/Float32MultiArray
-///   for the others. The transforms from base_link to the sensors are published once, as static
-///   transforms.
+///   sensor_msgs/LaserScan for a lidar, a sensor_msgs/Image on <name>/image_raw for a
+///   downward-camera, and a std_msgs/Float32MultiArray for the others. The transforms from
+///   base_link to the sensors are published once, as static transforms.
 ///
 /// Its observer(), which the runner calls at every tick, publishes /clock and lets the node handle
 /// its callbacks; it stops the run when ROS shuts down. All messages carry the simulation's time.

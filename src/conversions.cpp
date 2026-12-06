@@ -145,9 +145,18 @@ std::map<std::string, SensorInfo> read_sensor_info(const nlohmann::json &robot)
                          chassis_centre[2] + position[2]};
         info.yaw = entry.value("yaw", 0.0) * PI / 180.0;
 
-        info.min_range = entry.value("min_distance", 0.0);
-        info.max_range = entry.value("max_distance", 0.0);
-        info.field_of_view = entry.value("beam_angle", 0.0) * PI / 180.0;
+        if (info.type == "lidar")
+        {
+            info.min_range = entry.value("min_range", 0.0);
+            info.max_range = entry.value("max_range", 0.0);
+            info.field_of_view = entry.value("field_of_view", 0.0) * PI / 180.0;
+        }
+        else
+        {
+            info.min_range = entry.value("min_distance", 0.0);
+            info.max_range = entry.value("max_distance", 0.0);
+            info.field_of_view = entry.value("beam_angle", 0.0) * PI / 180.0;
+        }
         info.gyro_noise = entry.value("gyro_noise", 0.0);
         info.accel_noise = entry.value("accel_noise", 0.0);
         sensors[name] = info;
@@ -225,6 +234,43 @@ sensor_msgs::msg::Range to_range(const builtin_interfaces::msg::Time &stamp,
     const bool echo = distance >= 0.0 && (sensor.max_range <= 0.0 || distance <= sensor.max_range);
     range.range = echo ? static_cast<float>(distance) : std::numeric_limits<float>::infinity();
     return range;
+}
+
+sensor_msgs::msg::LaserScan to_laser_scan(const builtin_interfaces::msg::Time &stamp,
+                                          const SensorInfo &sensor,
+                                          const std::vector<real_t> &ranges, real_t angle_min,
+                                          real_t angle_increment, real_t scan_time)
+{
+    sensor_msgs::msg::LaserScan scan;
+    scan.header.stamp = stamp;
+    scan.header.frame_id = sensor.frame_id;
+    scan.angle_min = static_cast<float>(angle_min);
+    scan.angle_increment = static_cast<float>(angle_increment);
+    scan.angle_max = static_cast<float>(
+        angle_min +
+        angle_increment * (ranges.empty() ? 0.0 : static_cast<real_t>(ranges.size() - 1)));
+    // bitsim casts all the beams of a scan at once
+    scan.time_increment = 0.0f;
+    scan.scan_time = static_cast<float>(scan_time);
+    scan.range_min = static_cast<float>(sensor.min_range);
+    scan.range_max = static_cast<float>(sensor.max_range);
+    scan.ranges.reserve(ranges.size());
+    for (const real_t r : ranges)
+    {
+        if (sensor.max_range > 0.0 && r >= sensor.max_range)
+        {
+            scan.ranges.push_back(std::numeric_limits<float>::infinity());
+        }
+        else if (r <= 0.0 || r < sensor.min_range)
+        {
+            scan.ranges.push_back(std::numeric_limits<float>::quiet_NaN());
+        }
+        else
+        {
+            scan.ranges.push_back(static_cast<float>(r));
+        }
+    }
+    return scan;
 }
 
 sensor_msgs::msg::Imu to_imu(const builtin_interfaces::msg::Time &stamp, const SensorInfo &sensor,

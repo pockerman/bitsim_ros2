@@ -1,0 +1,130 @@
+name: CI
+
+# Build and test bitsim_ros2 on ROS 2 Jazzy against bitsim built with Chrono, then run the
+# simulator with SLAM Toolbox and with Nav2 and check that they map the room and reach a goal.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BITSIM_VERSION: v5.7.0
+  CHRONO_PREFIX: ${{ github.workspace }}/.deps/chrono
+  BITSIM_PREFIX: ${{ github.workspace }}/.deps/bitsim
+
+jobs:
+  jazzy:
+    name: Jazzy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: src/bitsim_ros2
+
+      - name: Check out bitsim ${{ env.BITSIM_VERSION }}
+        uses: actions/checkout@v7
+        with:
+          repository: pockerman/bitsim
+          ref: ${{ env.BITSIM_VERSION }}
+          path: bitsim
+
+      - uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: jazzy
+
+      - name: Install bitsim's dependencies
+        run: ./bitsim/ci/install_deps.sh --with-chrono-deps
+
+      # Chrono and bitsim are built once and restored from the cache after that
+      - name: Restore Chrono
+        id: chrono-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.CHRONO_PREFIX }}
+          key: chrono-${{ runner.os }}-24.04-${{ hashFiles('bitsim/ci/build_chrono.sh') }}
+
+      - name: Build Chrono
+        if: steps.chrono-cache.outputs.cache-hit != 'true'
+        run: ./bitsim/ci/build_chrono.sh "$CHRONO_PREFIX"
+
+      - name: Restore bitsim
+        id: bitsim-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.BITSIM_PREFIX }}
+          key: bitsim-${{ runner.os }}-24.04-${{ env.BITSIM_VERSION }}-${{ hashFiles('bitsim/ci/build_chrono.sh') }}
+
+      - name: Build bitsim
+        if: steps.bitsim-cache.outputs.cache-hit != 'true'
+        run: |
+          cmake -S bitsim -B bitsim/build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$CHRONO_PREFIX" \
+            -DCMAKE_INSTALL_PREFIX="$BITSIM_PREFIX" \
+            -DENABLE_CHRONO=ON -DENABLE_OPENCV=ON -DENABLE_MQTT=ON \
+            -DENABLE_EXAMPLES=OFF -DENABLE_TESTS=OFF
+          cmake --build bitsim/build --parallel "$(nproc)"
+          cmake --install bitsim/build
+
+      - name: Install the ROS dependencies
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          sudo rosdep init 2>/dev/null || true
+          rosdep update
+          rosdep install --from-paths src --ignore-src -y --rosdistro jazzy
+          sudo apt-get install -y ros-jazzy-nav2-simple-commander
+
+      - name: Build
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --packages-select bitsim_ros2 \
+            --cmake-args -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$BITSIM_PREFIX;$CHRONO_PREFIX"
+
+      - name: Test
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          export LD_LIBRARY_PATH="$BITSIM_PREFIX/lib:$CHRONO_PREFIX/lib:$LD_LIBRARY_PATH"
+          export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+          colcon test --packages-select bitsim_ros2 --event-handlers console_direct+
+          colcon test-result --verbose
+
+      - name: SLAM Toolbox maps the room
+        run: |
+          source install/setup.bash
+          export LD_LIBRARY_PATH="$BITSIM_PREFIX/lib:$CHRONO_PREFIX/lib:$LD_LIBRARY_PATH"
+          export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+          ros2 launch bitsim_ros2 slam.launch.py rviz:=false > slam.log 2>&1 &
+          launch_pid=$!
+          status=0
+          timeout 150 python3 src/bitsim_ros2/scripts/check_stack.py slam || status=$?
+          kill -INT "$launch_pid"; wait "$launch_pid" || true
+          [ "$status" -eq 0 ] || { tail -n 80 slam.log; exit "$status"; }
+
+      - name: Nav2 reaches a goal on the room's map
+        run: |
+          source install/setup.bash
+          export LD_LIBRARY_PATH="$BITSIM_PREFIX/lib:$CHRONO_PREFIX/lib:$LD_LIBRARY_PATH"
+          export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+          ros2 launch bitsim_ros2 navigation.launch.py rviz:=false > navigation.log 2>&1 &
+          launch_pid=$!
+          status=0
+          timeout 300 python3 src/bitsim_ros2/scripts/check_stack.py navigation || status=$?
+          kill -INT "$launch_pid"; wait "$launch_pid" || true
+          [ "$status" -eq 0 ] || { tail -n 120 navigation.log; exit "$status"; }
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            *.log
+            log/
+          if-no-files-found: ignore

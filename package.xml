@@ -5,7 +5,8 @@
   <version>0.1.0</version>
   <description>
     The ROS 2 bridge of bitsim: runs a bitsim robot simulation as a ROS 2 simulator. The robot
-    takes velocity commands on cmd_vel and publishes its odometry, TF, sensors and /clock.
+    takes velocity commands on cmd_vel and publishes its odometry, TF, sensors (its lidar as a
+    LaserScan) and /clock, and launch files map with SLAM Toolbox and navigate with Nav2.
   </description>
   <maintainer email="pockerman@users.noreply.github.com">pockerman</maintainer>
   <license>Apache-2.0</license>
@@ -22,7 +23,13 @@
   <depend>tf2_ros</depend>
   <depend>tf2_msgs</depend>
 
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
   <exec_depend>rviz2</exec_depend>
+  <!-- launch/slam.launch.py and launch/navigation.launch.py -->
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>nav2_map_server</exec_depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
 

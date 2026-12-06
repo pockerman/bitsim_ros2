@@ -3,7 +3,8 @@
 The ROS 2 bridge of [bitsim](https://github.com/pockerman/bitsim): it runs a bitsim robot
 simulation as a ROS 2 simulator. The robot takes velocity commands on `cmd_vel` and publishes its
 odometry, TF, sensors and `/clock`. Teleop, rviz and navigation stacks can then drive it as they would a
-robot in any other ROS simulator, without any C++ of their own.
+robot in any other ROS simulator, without any C++ of their own: the launch files map a world with
+SLAM Toolbox from the robot's lidar, and navigate it with Nav2.
 
 bitsim itself never depends on ROS; this package depends on bitsim with `find_package(bitsim)`.
 
@@ -36,17 +37,20 @@ follow it.
 | `/clock` | `rosgraph_msgs/Clock` | the simulation |
 | `<sensor>` | `sensor_msgs/Range` | an `ultrasonic-range` sensor, e.g. `front_sonar` |
 | `<sensor>` | `sensor_msgs/Imu` | an `imu` (rates and accelerations, no orientation) |
+| `<sensor>` | `sensor_msgs/LaserScan` | a `lidar`, e.g. `lidar` |
 | `<sensor>/image_raw` | `sensor_msgs/Image` | a `downward-camera`, e.g. `front_camera/image_raw` |
 | `<sensor>` | `std_msgs/Float32MultiArray` | any other sensor, e.g. `line_sensor` |
 | `ground_truth/odom` | `nav_msgs/Odometry`, frame `world` | where the robot really is; only a simulation knows |
 
-Sensor topics use the sensor data QoS (best effort). The sensor's topic is its name in the robot file
+Sensor topics use the sensor data QoS (best effort). A lidar's scan follows REP 117: a beam that
+strikes nothing (bitsim's `max_range`) is `+inf`, one with no valid return (bitsim's 0) is `NaN`;
+its angles are in the lidar's own frame, which `/tf_static` turns by the lidar's `yaw`. The sensor's topic is its name in the robot file
 in snake case: `FrontSonar` is `front_sonar`, with the frame `front_sonar_link`. `base_link` is the
 centre of the axle on the ground (REP 105).
 
 ## Build
 
-You need ROS 2 (Jazzy) and bitsim 5.6 or later built with Chrono and OpenCV and installed,
+You need ROS 2 (Jazzy) and bitsim 5.7 or later built with Chrono and OpenCV and installed,
 for example to `~/bitsim-install`:
 
 ```
@@ -54,6 +58,7 @@ mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src
 git clone https://github.com/pockerman/bitsim_ros2.git
 cd ~/ros2_ws
 source /opt/ros/jazzy/setup.bash
+rosdep install --from-paths src --ignore-src -y    # SLAM Toolbox, Nav2, rviz
 colcon build --symlink-install --cmake-args -DCMAKE_PREFIX_PATH=~/bitsim-install
 colcon test --packages-select bitsim_ros2 && colcon test-result --verbose
 ```
@@ -72,6 +77,48 @@ and drive it, for example with the keyboard:
 ros2 run teleop_twist_keyboard teleop_twist_keyboard
 ```
 
+### Mapping with SLAM Toolbox
+
+```
+ros2 launch bitsim_ros2 slam.launch.py                     # map the room; drive it with teleop
+ros2 launch bitsim_ros2 slam.launch.py navigation:=true    # and let Nav2 drive while it maps
+ros2 run nav2_map_server map_saver_cli -f ~/room           # save the map
+```
+
+SLAM Toolbox (online, asynchronous) builds the map from `/lidar` with `config/slam_toolbox.yaml`,
+and publishes it and `map -> odom`. With `navigation:=true`, Nav2 plans on the map as it grows: give
+it goals with rviz's *2D Goal Pose*.
+
+### Navigating with Nav2
+
+```
+ros2 launch bitsim_ros2 navigation.launch.py                          # the room, on maps/room.yaml
+ros2 launch bitsim_ros2 navigation.launch.py map:=$HOME/room.yaml     # on a map saved from SLAM
+```
+
+Nav2 localises the robot with AMCL, starting where the world starts it, and takes goals from rviz's
+*2D Goal Pose* or from `nav2_simple_commander`. `config/nav2.yaml` is Nav2's Jazzy defaults with
+this robot's frames, `/lidar`, and its footprint: the chassis and wheels, 0.15 m behind the axle to
+0.35 m ahead of it and 0.23 m to each side. `maps/room.yaml` is drawn from the world file, exactly,
+by `scripts/world_to_map.py`:
+
+```
+scripts/world_to_map.py worlds/room.json maps/room
+```
+
+`scripts/check_stack.py` checks the whole stack: with `slam.launch.py` running, that the map has the
+room's walls in it; with `navigation.launch.py` running, that Nav2 takes the robot to a goal across
+the room, by the simulation's ground truth. CI runs both on Jazzy.
+
+### The robot
+
+The default robot is `robots/bitsim_diff_drive_robot_lidar.json`: bitsim's robot of the same name,
+a differential drive robot with sonars, an IMU, a downward camera, a line sensor and a 360 degree
+lidar (360 beams, 0.15 to 12 m, 10 Hz), with the lidar mounted 0.28 m above the ground. In bitsim's
+own file it sits at 0.235 m, where the beams behind the robot graze the collision spheres of its
+own wheels, which Chrono enlarges by a collision envelope, and read about 0.3 m: obstacles inside
+the robot that would stop Nav2.
+
 Or run the node alone:
 
 ```
@@ -82,7 +129,7 @@ ros2 run bitsim_ros2 bitsim_diff_drive_sim --ros-args -p real_time_factor:=2.0 -
 
 | Parameter | Default | |
 | --------- | ------- | - |
-| `robot_file` | bitsim's `bitsim_diff_drive_robot.json` | a bitsim robot file |
+| `robot_file` | `robots/bitsim_diff_drive_robot_lidar.json` | a bitsim robot file |
 | `world_file` | `worlds/room.json` | a world file, see below |
 | `real_time_factor` | 1.0 | 2 runs twice as fast as real time; 0 as fast as possible |
 | `step_size` | 0.005 | Chrono's step [s] |
@@ -110,11 +157,13 @@ with a crate and a pillar; `worlds/track.json` has a line around a stadium on it
 
 ## Status and next steps
 
-This is the first version of the bridge: one differential drive robot, its sensors, odometry, TF
-and the clock. Next:
+The bridge drives one differential drive robot and publishes its sensors, its lidar as a
+`LaserScan`, odometry, TF and the clock; SLAM Toolbox maps with it and Nav2 navigates it. Next:
 
-- a lidar sensor in bitsim, published as `sensor_msgs/LaserScan`, so that Nav2's costmaps and SLAM
-  Toolbox can use it, and a Nav2 launch file;
 - a URDF of the robot from its robot file, for `robot_state_publisher` and the robot model in rviz;
 - the other way round: bitsim sensor and actuator backends that read and write ROS topics, so that
   bitsim applications run on any ROS robot.
+
+## Licence
+
+Apache-2.0, see [LICENSE](LICENSE).
