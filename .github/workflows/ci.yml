@@ -96,27 +96,35 @@ jobs:
           colcon test-result --verbose
 
       - name: SLAM Toolbox maps the room
+        timeout-minutes: 10
         run: |
           source install/setup.bash
           export LD_LIBRARY_PATH="$BITSIM_PREFIX/lib:$CHRONO_PREFIX/lib:$LD_LIBRARY_PATH"
           export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
-          ros2 launch bitsim_ros2 slam.launch.py rviz:=false > slam.log 2>&1 &
+          # in a process group of its own, to stop all of it; a background job of a script
+          # ignores SIGINT, so stop it with SIGTERM, and kill what is left after 30 s
+          setsid ros2 launch bitsim_ros2 slam.launch.py rviz:=false > slam.log 2>&1 &
           launch_pid=$!
           status=0
           timeout 150 python3 src/bitsim_ros2/scripts/check_stack.py slam || status=$?
-          kill -INT "$launch_pid"; wait "$launch_pid" || true
+          kill -TERM -- "-$launch_pid" 2>/dev/null || true
+          timeout 30 tail --pid="$launch_pid" -f /dev/null || kill -KILL -- "-$launch_pid" 2>/dev/null || true
           [ "$status" -eq 0 ] || { tail -n 80 slam.log; exit "$status"; }
 
       - name: Nav2 reaches a goal on the room's map
+        timeout-minutes: 10
         run: |
           source install/setup.bash
           export LD_LIBRARY_PATH="$BITSIM_PREFIX/lib:$CHRONO_PREFIX/lib:$LD_LIBRARY_PATH"
           export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
-          ros2 launch bitsim_ros2 navigation.launch.py rviz:=false > navigation.log 2>&1 &
+          # in a process group of its own, to stop all of it; a background job of a script
+          # ignores SIGINT, so stop it with SIGTERM, and kill what is left after 30 s
+          setsid ros2 launch bitsim_ros2 navigation.launch.py rviz:=false > navigation.log 2>&1 &
           launch_pid=$!
           status=0
           timeout 300 python3 src/bitsim_ros2/scripts/check_stack.py navigation || status=$?
-          kill -INT "$launch_pid"; wait "$launch_pid" || true
+          kill -TERM -- "-$launch_pid" 2>/dev/null || true
+          timeout 30 tail --pid="$launch_pid" -f /dev/null || kill -KILL -- "-$launch_pid" 2>/dev/null || true
           [ "$status" -eq 0 ] || { tail -n 120 navigation.log; exit "$status"; }
 
       - name: Upload the logs

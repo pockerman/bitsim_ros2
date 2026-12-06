@@ -5,8 +5,8 @@
     ros2 launch bitsim_ros2 slam.launch.py rviz:=false &         then   scripts/check_stack.py slam
 
 navigation: waits for Nav2, sends a goal across the room, and checks that the robot got there by
-the simulation's ground truth, not only by AMCL's estimate. slam: waits for SLAM Toolbox's map and
-checks that it has the walls of the room in it. Exits with 0 on success.
+the simulation's ground truth, not only by AMCL's estimate. slam: turns the robot in place and
+checks that SLAM Toolbox's map gets the walls of the room in it. Exits with 0 on success.
 """
 
 import math
@@ -14,18 +14,18 @@ import sys
 import time
 
 import rclpy
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, Twist
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 
-def wait_for(node, predicate, timeout, what):
+def wait_for(node, predicate, timeout, what, progress=None):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         rclpy.spin_once(node, timeout_sec=0.2)
         if predicate():
             return
-    sys.exit(f"FAIL: no {what} within {timeout:.0f} s")
+    sys.exit(f"FAIL: no {what} within {timeout:.0f} s" + (f" ({progress()})" if progress else ""))
 
 
 def check_navigation(goal_x=2.2, goal_y=-1.2, tolerance=0.35):
@@ -62,24 +62,36 @@ def check_navigation(goal_x=2.2, goal_y=-1.2, tolerance=0.35):
     print("navigation: OK")
 
 
-def check_slam(min_occupied=200, timeout=90.0):
+def check_slam(min_occupied=200, timeout=90.0, turn_rate=0.5):
+    # SLAM Toolbox adds a scan to the map only after the robot has moved or turned (its
+    # minimum_travel_distance and minimum_travel_heading), and marks a cell occupied only once
+    # min_pass_through scans have seen it: a robot that stands still never maps a wall.
     node = rclpy.create_node("bitsim_slam_check")
     maps = []
     qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                      reliability=ReliabilityPolicy.RELIABLE)
     node.create_subscription(OccupancyGrid, "map", maps.append, qos)
+    cmd_vel = node.create_publisher(Twist, "cmd_vel", 10)
+    turn = Twist()
+    turn.angular.z = turn_rate
+    node.create_timer(0.1, lambda: cmd_vel.publish(turn))  # within the bridge's cmd_vel_timeout
+
+    def occupied(m):
+        return sum(1 for c in m.data if c >= 65)
 
     def walls_mapped():
-        if not maps:
-            return False
-        return sum(1 for c in maps[-1].data if c >= 65) >= min_occupied
+        return bool(maps) and occupied(maps[-1]) >= min_occupied
 
-    wait_for(node, walls_mapped, timeout, f"map with {min_occupied} occupied cells")
+    try:
+        wait_for(node, walls_mapped, timeout, f"map with {min_occupied} occupied cells",
+                 lambda: f"{len(maps)} maps received, the last with "
+                         f"{occupied(maps[-1]) if maps else 0} occupied cells")
+    finally:
+        cmd_vel.publish(Twist())
     m = maps[-1]
-    occupied = sum(1 for c in m.data if c >= 65)
     free = sum(1 for c in m.data if 0 <= c < 25)
     print(f"map {m.info.width} x {m.info.height} cells of {m.info.resolution:.2f} m: "
-          f"{occupied} occupied, {free} free")
+          f"{occupied(m)} occupied, {free} free")
     print("slam: OK")
 
 
