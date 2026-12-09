@@ -1,4 +1,9 @@
-# bitsim_ros2
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="doc/logo/bitsim_ros2_logo_dark.svg">
+    <img src="doc/logo/bitsim_ros2_logo.svg" alt="bitsim_ros2" width="380">
+  </picture>
+</p>
 
 The ROS 2 bridge of [bitsim](https://github.com/pockerman/bitsim): it runs a bitsim robot
 simulation as a ROS 2 simulator. The robot takes velocity commands on `cmd_vel` and publishes its
