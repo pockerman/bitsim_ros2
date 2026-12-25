@@ -184,7 +184,7 @@ TEST(TestConversions, Image)
 
 TEST(TestConversions, OdometryAndItsTransform)
 {
-    const bitsim::runtime::DiffDriveIO::Pose pose{1.0, 2.0, PI / 2.0};
+    const bitsim::runtime::DiffDriveInterfaceBase::Pose pose{1.0, 2.0, PI / 2.0};
     const auto odometry =
         bitsim_ros2::to_odometry(bitsim_ros2::to_time(3.0), "odom", "base_link", pose, 0.5, 0.1);
     EXPECT_EQ(odometry.header.frame_id, "odom");

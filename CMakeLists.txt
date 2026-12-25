@@ -19,9 +19,10 @@ find_package(rosgraph_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_msgs REQUIRED)
 
-# bitsim with its runtime module and the lidar (5.7 and later); the simulator needs it built with
-# Chrono
-find_package(bitsim 5.7 REQUIRED)
+# bitsim 22.1 or a later 22.x: bitsim accepts only its own major version, and 22 has the robot
+# interfaces (DiffDriveInterfaceBase) and the clocks in runtime/clock/. The simulator needs it built
+# with Chrono
+find_package(bitsim 22.1 REQUIRED)
 if(NOT bitsim_WITH_CHRONO OR NOT bitsim_WITH_OPENCV)
   message(FATAL_ERROR "bitsim_ros2 needs bitsim built with ENABLE_CHRONO=ON and ENABLE_OPENCV=ON")
 endif()

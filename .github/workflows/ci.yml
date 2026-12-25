@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BITSIM_VERSION: v5.7.0
+  BITSIM_VERSION: v22.1.0
   CHRONO_PREFIX: ${{ github.workspace }}/.deps/chrono
   BITSIM_PREFIX: ${{ github.workspace }}/.deps/bitsim
 
