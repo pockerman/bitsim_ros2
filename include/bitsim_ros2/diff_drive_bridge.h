@@ -4,7 +4,7 @@
 #include "bitsim_ros2/conversions.h"
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/runtime/diff_drive_io.h"
+#include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/robot_app.h"
 #include "bitsim/runtime/runner.h"
 
@@ -85,9 +85,9 @@ class DiffDriveBridge : public bitsim::runtime::DiffDriveApp
 
     real_t control_period() const override { return config_.control_period; }
 
-    void setup(bitsim::runtime::DiffDriveIO &io) override;
+    void setup(bitsim::runtime::DiffDriveInterfaceBase &io) override;
     void on_sensors(const std::vector<sensor_ptr> &read, real_t t) override;
-    void step(real_t t, bitsim::runtime::DiffDriveIO &io) override;
+    void step(real_t t, bitsim::runtime::DiffDriveInterfaceBase &io) override;
 
     ///
     /// @brief What the runner calls at every tick: publish /clock, handle the node's callbacks,
@@ -132,7 +132,7 @@ class DiffDriveBridge : public bitsim::runtime::DiffDriveApp
     std::size_t n_commands_{0};
 
     // The previous odometry, to estimate the speed
-    std::optional<bitsim::runtime::DiffDriveIO::Pose> last_pose_;
+    std::optional<bitsim::runtime::DiffDriveInterfaceBase::Pose> last_pose_;
     real_t last_pose_time_{0.0};
 };
 

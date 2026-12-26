@@ -55,7 +55,7 @@ centre of the axle on the ground (REP 105).
 
 ## Build
 
-You need ROS 2 (Jazzy) and bitsim 5.7 or later built with Chrono and OpenCV and installed,
+You need ROS 2 (Jazzy) and bitsim 22 (22.1 or a later 22.x) built with Chrono and OpenCV and installed,
 for example to `~/bitsim-install`:
 
 ```

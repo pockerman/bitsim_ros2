@@ -21,7 +21,7 @@
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
-#include "bitsim/runtime/clock.h"
+#include "bitsim/runtime/clock/clock.h"
 #include "bitsim/runtime/runner.h"
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
@@ -126,7 +126,7 @@ int run(const rclcpp::Node::SharedPtr &node)
         auto next = std::make_shared<real_t>(0.0);
         runner.add_observer(
             [&robot, truth_pub, next,
-             period = config.control_period](real_t t, bitsim::runtime::DiffDriveIO &)
+             period = config.control_period](real_t t, bitsim::runtime::DiffDriveInterfaceBase &)
             {
                 if (!rclcpp::ok())
                 {
@@ -138,8 +138,8 @@ int run(const rclcpp::Node::SharedPtr &node)
                 }
                 *next += period;
                 const auto centre = robot.axle_center();
-                const bitsim::runtime::DiffDriveIO::Pose pose{centre.x(), centre.y(),
-                                                              robot.heading()};
+                const bitsim::runtime::DiffDriveInterfaceBase::Pose pose{centre.x(), centre.y(),
+                                                                         robot.heading()};
                 truth_pub->publish(bitsim_ros2::to_odometry(bitsim_ros2::to_time(t), "world",
                                                             "ground_truth", pose, 0.0, 0.0));
                 return true;

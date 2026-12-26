@@ -40,7 +40,7 @@ DiffDriveBridge::DiffDriveBridge(rclcpp::Node::SharedPtr node,
     }
 }
 
-void DiffDriveBridge::setup(bitsim::runtime::DiffDriveIO &io)
+void DiffDriveBridge::setup(bitsim::runtime::DiffDriveInterfaceBase &io)
 {
     if (config_.cmd_vel_stamped)
     {
@@ -175,7 +175,7 @@ void DiffDriveBridge::publish_sensor_(const bitsim::sensors::SensorBase &sensor,
     }
 }
 
-void DiffDriveBridge::step(real_t t, bitsim::runtime::DiffDriveIO &io)
+void DiffDriveBridge::step(real_t t, bitsim::runtime::DiffDriveInterfaceBase &io)
 {
     // The latest command, until it is too old
     if (command_pending_)
@@ -221,7 +221,7 @@ void DiffDriveBridge::step(real_t t, bitsim::runtime::DiffDriveIO &io)
 
 bitsim::runtime::DiffDriveRunner::Observer DiffDriveBridge::observer()
 {
-    return [this](real_t t, bitsim::runtime::DiffDriveIO &)
+    return [this](real_t t, bitsim::runtime::DiffDriveInterfaceBase &)
     {
         // A signal shuts ROS down between two ticks
         if (!rclcpp::ok())

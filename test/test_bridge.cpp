@@ -1,6 +1,6 @@
 #include "bitsim_ros2/diff_drive_bridge.h"
 
-#include "bitsim/runtime/clock.h"
+#include "bitsim/runtime/clock/clock.h"
 #include "bitsim/runtime/runner.h"
 #include "bitsim/sensors/backends/lidar_backend_base.h"
 #include "bitsim/sensors/lidar_sensor.h"
@@ -57,14 +57,13 @@ class FakeLidarBackend : public bitsim::sensors::backends::LidarBackendBase
         set_range_limits(0.15, 12.0);
     }
     std::vector<real_t> read_values() override { return {1.25, 12.0, 0.0, 2.5}; }
-    void load_from_json(const std::string &) override {}
 #ifdef BITSIM_CHRONO
     void add_visual_shape(const std::unordered_map<std::string, std::any> &) override {}
 #endif
 };
 
 // A robot that moves along x at the commanded speed
-class FakeRobot : public bitsim::runtime::DiffDriveIO
+class FakeRobot : public bitsim::runtime::DiffDriveInterfaceBase
 {
   public:
     bitsim::sensors::SensorManager &sensors() override { return sensors_; }
@@ -158,7 +157,7 @@ TEST_F(TestBridge, CommandsTheRobotAndPublishesItsState)
     // Command 0.3 m/s and 0.1 rad/s for the first 1.5 s, then nothing
     real_t v_at_1_5 = -1.0;
     runner.add_observer(
-        [&](real_t t, bitsim::runtime::DiffDriveIO &)
+        [&](real_t t, bitsim::runtime::DiffDriveInterfaceBase &)
         {
             if (t < 1.5)
             {
@@ -254,7 +253,7 @@ TEST_F(TestBridge, PublishesALidarAsALaserScan)
     bitsim::runtime::DiffDriveRunner runner(clock, robot);
     runner.add_observer(bridge.observer());
     runner.add_observer(
-        [&](real_t, bitsim::runtime::DiffDriveIO &)
+        [&](real_t, bitsim::runtime::DiffDriveInterfaceBase &)
         {
             rclcpp::spin_some(test_node);
             return true;

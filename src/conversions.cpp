@@ -166,8 +166,8 @@ std::map<std::string, SensorInfo> read_sensor_info(const nlohmann::json &robot)
 
 nav_msgs::msg::Odometry to_odometry(const builtin_interfaces::msg::Time &stamp,
                                     const std::string &odom_frame, const std::string &base_frame,
-                                    const bitsim::runtime::DiffDriveIO::Pose &pose, real_t v,
-                                    real_t omega)
+                                    const bitsim::runtime::DiffDriveInterfaceBase::Pose &pose,
+                                    real_t v, real_t omega)
 {
     nav_msgs::msg::Odometry odometry;
     odometry.header.stamp = stamp;
